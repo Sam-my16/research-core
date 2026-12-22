@@ -29,9 +29,12 @@ python .agent/scripts/ingest_paper.py --check Papers/Papers_Markdown
 Convert a new PDF:
 
 ```bash
-pip install markitdown[pdf]
 python .agent/scripts/ingest_paper.py Papers/new.pdf -o Papers/Papers_Markdown
 ```
+
+`markitdown` is optional (`pip install markitdown[pdf]`). Scanned pages need
+Tesseract; use `--languages spa+eng` for other languages. Keep the `.ocr.json`
+file next to its `.md`: the checker rejects OCR text without it.
 
 Verify a deck (required before considering it finished):
 

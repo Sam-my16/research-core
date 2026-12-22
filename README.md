@@ -66,12 +66,27 @@ The goal is not to trust the assistant: it is to be able to check it.
   changed by mistake.
 - It automatically verifies that the quotes, figures and claims in each
   presentation really exist in the original paper.
+- It reads scanned papers with its own OCR step: every page is read twice in
+  different ways, and words where the readings disagree are flagged. Quotes from
+  OCR text are listed separately so you can compare them with the PDF.
+- It handles whole books by page range, and checks that a quote is on the page
+  it cites.
 
 ## Install
 
 ```bash
 python install.py /path/to/project --tools claude
 ```
+
+Converting PDFs needs `pdftotext`, `pdfinfo` and `pdfimages` (Poppler or MiKTeX).
+Scanned pages also need `pdftoppm` and
+[Tesseract](https://github.com/tesseract-ocr/tesseract). On Windows:
+
+```powershell
+winget install --id UB-Mannheim.TesseractOCR
+```
+
+Run the tests with `python -m unittest discover -s tests`.
 
 ## Origin
 

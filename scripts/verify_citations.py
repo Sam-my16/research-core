@@ -13,7 +13,12 @@ Contrato (ver workflows/paper-slides.md):
         [1] fuente_id :: <cita textual exacta>
         [2] fuente_id :: EQ
         [3] fuente_id :: NOT-REPORTED
+        [4] fuente_id@84 :: <cita textual de la pagina 84 del PDF>
 
+  - `@pagina` es opcional. La cita tiene que empezar en esa pagina del PDF y
+    puede terminar en la siguiente.
+  - Las citas que salen de texto de OCR se listan aparte, con sus palabras
+    dudosas: coinciden con el `.md`, pero el OCR pudo leer mal el paper.
   - Las citas textuales se verifican como substring exacto del archivo fuente,
     tras normalizar espacios, enfasis markdown y comillas tipograficas.
   - `EQ` marca una ecuacion transcrita: NO se verifica automaticamente porque
@@ -35,6 +40,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
+import source_pages as sp
+
 # En Windows la consola suele venir en cp1252 y rompe los acentos del reporte.
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -53,10 +60,15 @@ _PUNCT_MAP = {
 }
 
 
+_LETTERS = r"[^\W\d_]{2}"
+HYPHEN_RE = re.compile(r"(?<={0})- ?(?={0})".format(_LETTERS))
+
+
 def normalize(text):
     """Reduce el texto a una forma comparable.
 
-    Colapsa espacios, quita enfasis markdown y unifica comillas y guiones.
+    Colapsa espacios, quita enfasis markdown, unifica comillas y guiones, e
+    ignora el guion entre palabras.
     Es deliberadamente permisivo con el formato y estricto con las palabras:
     el objetivo es detectar invencion, no diferencias tipograficas.
     """
@@ -65,6 +77,10 @@ def normalize(text):
         text = text.replace(src, dst)
     text = re.sub(r"[*_`]", "", text)
     text = re.sub(r"\s+", " ", text)
+    # "computa- tion" y "multi- look" son cortes de renglon: el guion entre
+    # palabras se ignora en los dos lados. Entre letras sueltas ("L-p") o
+    # numeros puede ser un signo menos, y cuenta.
+    text = HYPHEN_RE.sub("", text)
     return text.strip().lower()
 
 
@@ -186,6 +202,7 @@ class Report:
         self.verified = 0
         self.transcribed = []
         self.not_reported = []
+        self.ocr = []       # (diapositiva, marca, fuente, pagina, detalle)
 
     def error(self, slide, msg):
         self.errors.append((slide, msg))
@@ -209,6 +226,69 @@ def closest_span(needle, haystack, width=140):
     return haystack[start:start + width]
 
 
+class Source:
+    """Una fuente normalizada, con sus paginas y su registro de OCR."""
+
+    def __init__(self, text, record):
+        self.pages = sp.split_pages(text)
+        self.ocr = {int(n): p for n, p in record["pages"].items()} if record else {}
+        # Texto completo + donde empieza cada pagina, para ubicar cada cita.
+        parts = [normalize(p) for p in (self.pages or [sp.strip_mark(text)])]
+        self.text, self.starts = "", []
+        for part in parts:
+            if part and self.text:
+                joined = HYPHEN_RE.sub("", self.text[-3:] + " " + part[:2])
+                if len(joined) < len(self.text[-3:]) + 1 + len(part[:2]):
+                    self.text = self.text[:-1]      # palabra cortada entre paginas
+                else:
+                    self.text += " "
+            self.starts.append(len(self.text))
+            self.text += part
+
+    def page_at(self, offset):
+        page = 1
+        for n, start in enumerate(self.starts, 1):
+            if start <= offset:
+                page = n
+        return page
+
+    def find(self, needle):
+        """[(inicio, pagina inicial, pagina final)] de cada aparicion."""
+        out, at = [], self.text.find(needle) if needle else -1
+        while at >= 0:
+            out.append((at, self.page_at(at), self.page_at(at + len(needle) - 1)))
+            at = self.text.find(needle, at + 1)
+        return out
+
+    def ocr_detail(self, needle, at, first, last):
+        """None si el pasaje es digital; si no, que hay que mirar."""
+        touched = [n for n in range(first, last + 1) if n in self.ocr]
+        if not touched:
+            return None
+        notes, end = [], at + len(needle)
+        for n in touched:
+            marks = {}
+            for i, word, alt in self.ocr[n]["doubtful"]:
+                marks[i] = '"{}" ({})'.format(word, alt or "sin leer")
+            tokens = self.pages[n - 1].split()
+            for i in sorted(marks):
+                # Normalizar el prefijo da la posicion exacta aunque el paso
+                # junte palabras cortadas o elimine simbolos.
+                before = self.starts[n - 1] + len(normalize(" ".join(tokens[:i])))
+                after = self.starts[n - 1] + len(normalize(" ".join(tokens[:i + 1])))
+                # Un guion final todavia no se junto con lo que sigue.
+                after -= tokens[i].endswith("-")
+                # `before` no incluye el espacio que separa del prefijo.
+                before += self.text[before:before + 1] == " "
+                if before < end and after > max(at, before):
+                    notes.append(marks[i])
+        out = "dudosas: " + ", ".join(notes) if notes else ""
+        reasons = sorted({r for n in touched for r in self.ocr[n]["reasons"]})
+        if reasons:
+            out += (" | " if out else "") + "pagina a revisar: " + "; ".join(reasons)
+        return out
+
+
 def verify(deck_path):
     report = Report()
     raw = deck_path.read_text(encoding="utf-8")
@@ -228,11 +308,15 @@ def verify(deck_path):
         if not path.exists():
             report.error(0, "fuente '{}': no existe {}".format(sid, path))
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if not text.strip():
+        text = sp.read_source(path)
+        if not sp.strip_mark(text).strip():
             report.error(0, "fuente '{}': el archivo esta vacio ({})".format(sid, path.name))
             continue
-        loaded[sid] = normalize(text)
+        record, problem = sp.load_record(path, text)
+        if problem:
+            report.error(0, "fuente '{}': {}. Reconvertila con ingest_paper.py".format(sid, problem))
+            continue
+        loaded[sid] = Source(text, record)
 
     body = raw[fm_match.end():]
     for slide_no, slide in split_slides(body):
@@ -260,6 +344,7 @@ def verify(deck_path):
 
         for num in sorted(refs & set(entries), key=int):
             source_id, payload = entries[num]
+            source_id, at_sign, page_text = source_id.partition("@")
             if source_id not in sources:
                 report.error(
                     slide_no,
@@ -268,6 +353,19 @@ def verify(deck_path):
                 continue
             if source_id not in loaded:
                 continue  # el error de carga ya se reporto
+            source, page = loaded[source_id], None
+            if at_sign:
+                if source.pages is None:
+                    report.error(slide_no, (
+                        "[{}] cita una pagina, pero '{}' no conserva las paginas: "
+                        "reconvertila con ingest_paper.py".format(num, source_id)))
+                    continue
+                if not re.fullmatch(r"[0-9]+", page_text) or not (
+                        1 <= int(page_text) <= len(source.pages)):
+                    report.error(slide_no, "[{}] pagina invalida '{}': '{}' tiene {} paginas".format(
+                        num, page_text, source_id, len(source.pages)))
+                    continue
+                page = int(page_text)
 
             if payload.strip() == EQ_MARKER:
                 report.transcribed.append((slide_no, num, source_id))
@@ -282,10 +380,23 @@ def verify(deck_path):
                     slide_no,
                     '[{}] la cita es muy corta para ser evidencia: "{}"'.format(num, payload),
                 )
-            if needle in loaded[source_id]:
-                report.verified += 1
+            found = source.find(needle)
+            here = [f for f in found if page is None or f[1] == page]
+            if here:
+                # Si la frase aparece varias veces y alguna es de OCR, no se
+                # sabe cual se cito: se informa como OCR.
+                details = [(f[1], source.ocr_detail(needle, *f)) for f in here]
+                from_ocr = [d for d in details if d[1] is not None]
+                if from_ocr:
+                    worst = max(from_ocr, key=lambda d: len(d[1]))
+                    report.ocr.append((slide_no, num, source_id) + worst)
+                else:
+                    report.verified += 1
+            elif found:
+                report.error(slide_no, "[{}] la cita no esta en la pagina {} de '{}': esta en la pagina {}".format(
+                    num, page, source_id, sp.page_ranges({f[1] for f in found})))
             else:
-                hint = closest_span(needle, loaded[source_id])
+                hint = closest_span(needle, source.text)
                 msg = (
                     "[{}] cita NO encontrada literalmente en '{}':\n"
                     '        buscado: "{}"'.format(num, source_id, payload.strip()[:160])
@@ -329,6 +440,12 @@ def main():
             print("ECUACIONES TRANSCRITAS - requieren chequeo humano contra el PDF:")
             for slide, num, sid in report.transcribed:
                 print("  diapositiva {}, [{}] ({})".format(slide, num, sid))
+        if report.ocr:
+            print()
+            print("CITAS DE TEXTO OCR - comparar con el PDF:")
+            for slide, num, sid, page, detail in report.ocr:
+                print("  diapositiva {}, [{}] ({}, pagina {}){}".format(
+                    slide, num, sid, page, " " + detail if detail else ""))
         if report.not_reported:
             print()
             print("MARCADO COMO NO REPORTADO POR EL PAPER:")
@@ -337,6 +454,8 @@ def main():
 
     print()
     print("citas verificadas literalmente : {}".format(report.verified))
+    if report.ocr:
+        print("citas de texto OCR             : {}  (chequeo humano)".format(len(report.ocr)))
     print("ecuaciones transcritas         : {}  (chequeo humano)".format(len(report.transcribed)))
     print("marcado como no reportado      : {}".format(len(report.not_reported)))
     print("errores                        : {}".format(len(report.errors)))

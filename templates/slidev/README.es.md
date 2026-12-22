@@ -29,9 +29,12 @@ python .agent/scripts/ingest_paper.py --check Papers/Papers_Markdown
 Convertir un PDF nuevo:
 
 ```bash
-pip install markitdown[pdf]
 python .agent/scripts/ingest_paper.py Papers/nuevo.pdf -o Papers/Papers_Markdown
 ```
+
+`markitdown` es opcional (`pip install markitdown[pdf]`). Las páginas escaneadas
+necesitan Tesseract; usá `--languages spa+eng` para otros idiomas. Conservá el
+archivo `.ocr.json` junto a su `.md`: sin él, el verificador rechaza el texto OCR.
 
 Verificar un deck (obligatorio antes de darlo por terminado):
 

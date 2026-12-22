@@ -37,7 +37,8 @@ Instalación y detalle operativo en `templates/slidev/README.md`.
 python .agent/scripts/ingest_paper.py --check Papers/Papers_Markdown
 ```
 
-No empieces si el paper sale `PARCIAL`, `ROTO` o `SCAN`. Reconvertilo primero:
+No empieces si el paper sale `PARCIAL`, `ROTO` o `SCAN`. Reconvertilo primero.
+Si sale `OCR` u `OCR-PDF`, leé *Fuentes escaneadas* más abajo.
 
 ```bash
 python .agent/scripts/ingest_paper.py "Papers/Autor 1994 - Titulo.pdf" -o Papers/Papers_Markdown --force
@@ -115,6 +116,9 @@ markdown y comillas tipográficas, pero no adivina palabras.
 Elegí fragmentos de 40–150 caracteres. Muy cortos no son evidencia; muy largos
 se rompen contra los saltos de página del OCR.
 
+**Página (opcional).** `autor1994@7 :: texto` exige que la cita empiece en la
+página 7 **del PDF**. Usala siempre con libros.
+
 ### 5. Los tres tipos de entrada
 
 | Entrada | Significado | Verificación |
@@ -182,7 +186,25 @@ afirmación que se coló sin respaldo.
 2. **Que la fuente esté completa.** El verificador compara contra el `.md`, no
    contra el PDF. Eso lo cubre el paso 0, y sólo el paso 0.
 
-### 9 bis. Elegir el formato de la fuente
+### 9 bis. Fuentes escaneadas
+
+Cuando una página es una imagen, `ingest_paper.py` la lee con Tesseract dos
+veces, de dos maneras distintas, y marca como dudosas las palabras en que no
+coinciden. No corrige nada.
+
+El verificador lista esas citas aparte, con sus palabras dudosas. **Que una cita
+de OCR coincida con el `.md` no prueba que esté en el paper.** Abrí el PDF y
+comparala, aunque no tenga palabras dudosas: las dos lecturas pueden equivocarse
+igual. Desconfiá sobre todo de:
+
+- letras griegas (`α` suele salir como `a`, `q@` o `@`)
+- variables en cursiva (`A` sale como `4`, `H` como `1`)
+- subíndices, ecuaciones, tablas y texto dentro de figuras
+
+`OCR-PDF` es un escaneo cuyo texto viene del OCR que ya traía el PDF. Nadie lo
+controló y el verificador no lo distingue: vale el mismo cuidado.
+
+### 9 ter. Elegir el formato de la fuente
 
 Texto plano o markdown, nunca el PDF crudo como fuente citable. No es
 preferencia: el verificador necesita un archivo de texto persistente para hacer

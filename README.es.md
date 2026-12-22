@@ -67,12 +67,27 @@ El objetivo no es confiar en el asistente: es poder comprobarlo.
   puede tocar por error.
 - Verifica automáticamente que las citas, cifras y afirmaciones de cada
   presentación existan de verdad en el paper original.
+- Lee papers escaneados con su propio paso de OCR: cada página se lee dos veces
+  de maneras distintas y se marcan las palabras en que no coinciden. Las citas
+  de texto OCR se listan aparte para compararlas con el PDF.
+- Trabaja libros enteros por rango de páginas y comprueba que cada cita esté en
+  la página que indica.
 
 ## Instalar
 
 ```bash
 python install.py /ruta/al/proyecto --tools claude
 ```
+
+Convertir PDF necesita `pdftotext`, `pdfinfo` y `pdfimages` (Poppler o MiKTeX).
+Las páginas escaneadas necesitan además `pdftoppm` y
+[Tesseract](https://github.com/tesseract-ocr/tesseract). En Windows:
+
+```powershell
+winget install --id UB-Mannheim.TesseractOCR
+```
+
+Las pruebas se corren con `python -m unittest discover -s tests`.
 
 ## Origen
 

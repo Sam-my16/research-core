@@ -74,6 +74,9 @@ compensa con lo que ya sabías del tema. Verificalo con:
 python .agent/scripts/ingest_paper.py --check Papers/Papers_Markdown
 ```
 
+**Si la fuente es de OCR**, cada cita guardada se compara con el PDF antes de
+anotarla. Ver *Fuentes escaneadas* en `paper-slides.md`.
+
 ## Referencias bibliográficas
 
 Cuando extraigas o normalices las referencias de un paper:

@@ -52,12 +52,14 @@ como comandos.
 | `handoff` | Entregar el turno a otra sesión o agente |
 | `paper-slides` | Diapositivas de un paper, todo citado y verificable |
 | `paper-note` | Nota de lectura estructurada de un paper |
+| `book-note` | Trabajar un libro por capítulos, citando con página |
 
 ## Verificaciones
 
 ```bash
 python .agent/scripts/verify_citations.py <deck>/slides.md   # citas de un deck
 python .agent/scripts/ingest_paper.py --check <dir>          # conversiones rotas
+python .agent/scripts/read_pages.py <fuente>.md 84-127       # leer páginas de un libro
 python .agent/scripts/check_frozen.py --list                 # qué está congelado
 ```
 
