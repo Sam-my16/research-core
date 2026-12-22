@@ -5,6 +5,28 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-stdlib%20only-informational)
 
+```mermaid
+flowchart TD
+    P([Paper PDF]) --> M["Convert to Markdown<br/>and check for gaps"]
+    M --> D["Select quotes and draft<br/>Slidev slides with footnotes"]
+    D --> V["verify_citations.py<br/>Check quotes and sources"]
+    M -->|Source text| V
+    V -->|Errors| F["Fix the slides or citations"]
+    F --> V
+    V -->|Checks pass| H["Review claims and<br/>equations against the PDF"]
+    H --> S(["slides.md"])
+    S -.-> E(["Export to PDF"])
+
+    classDef source fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    classDef core fill:#115e59,stroke:#0f766e,color:#ffffff
+    classDef output fill:#ccfbf1,stroke:#0d9488,color:#134e4a
+    classDef optional fill:#fef3c7,stroke:#b45309,color:#78350f,stroke-dasharray:5 4
+    class P source
+    class V core
+    class S output
+    class E optional
+```
+
 A kit of rules and automatic checks for working with AI assistants
 (Claude, Cursor, Copilot, etc.) on a research project, such as a thesis or
 a paper, without made-up information.

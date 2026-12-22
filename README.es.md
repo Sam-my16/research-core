@@ -5,6 +5,28 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-stdlib%20only-informational)
 
+```mermaid
+flowchart TD
+    P([Paper en PDF]) --> M["Convertir a Markdown<br/>y detectar texto faltante"]
+    M --> D["Preparar diapositivas<br/>con citas en Slidev"]
+    D --> V["Verificar citas y referencias<br/>con verify_citations.py"]
+    M -->|Texto fuente| V
+    V -->|Hay errores| F["Corregir el texto o las citas"]
+    F --> V
+    V -->|Sin errores| H["Revisar afirmaciones y<br/>ecuaciones con el PDF"]
+    H --> S(["slides.md"])
+    S -.-> E(["Exportar a PDF"])
+
+    classDef source fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    classDef core fill:#115e59,stroke:#0f766e,color:#ffffff
+    classDef output fill:#ccfbf1,stroke:#0d9488,color:#134e4a
+    classDef optional fill:#fef3c7,stroke:#b45309,color:#78350f,stroke-dasharray:5 4
+    class P source
+    class V core
+    class S output
+    class E optional
+```
+
 Un kit de reglas y chequeos automáticos para trabajar con asistentes de IA
 (Claude, Cursor, Copilot, etc.) en un proyecto de investigación: una tesis,
 un paper, sin información inventada.
