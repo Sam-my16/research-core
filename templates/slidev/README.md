@@ -1,103 +1,106 @@
-# Decks de papers con Slidev
+# Paper decks with Slidev
 
-Sistema para convertir un paper en diapositivas explicativas donde **cada
-afirmación está respaldada por una cita textual verificable**.
+[Español](README.es.md)
 
-El contrato completo está en `workflows/paper-slides.md`. Esto es la referencia
-operativa.
+A system for turning a paper into explanatory slides where **every claim is
+backed by a verifiable verbatim quote**.
 
-## Flujo
+The full contract is in `workflows/paper-slides.md`. This is the operational
+reference.
+
+## Flow
 
 ```
-paper.pdf  ──(markitdown)──>  paper.md  ──(agente)──>  slides.md
+paper.pdf  ──(markitdown)──>  paper.md  ──(agent)──>  slides.md
                                   │                        │
-                                  └────── verificador ─────┘
+                                  └──────── checker ───────┘
 ```
 
-La conversión es opcional: si ya tenés los `.md`, son el input real.
+Conversion is optional: if you already have the `.md` files, they are the real input.
 
-## Comandos
+## Commands
 
-Auditar conversiones existentes (detecta archivos vacíos o truncados):
+Audit existing conversions (detects empty or truncated files):
 
 ```bash
 python .agent/scripts/ingest_paper.py --check Papers/Papers_Markdown
 ```
 
-Convertir un PDF nuevo:
+Convert a new PDF:
 
 ```bash
 pip install markitdown[pdf]
-python .agent/scripts/ingest_paper.py Papers/nuevo.pdf -o Papers/Papers_Markdown
+python .agent/scripts/ingest_paper.py Papers/new.pdf -o Papers/Papers_Markdown
 ```
 
-Verificar un deck (obligatorio antes de darlo por terminado):
+Verify a deck (required before considering it finished):
 
 ```bash
 python .agent/scripts/verify_citations.py Papers/decks/<id>/slides.md
 ```
 
-Previsualizar y exportar:
+Preview and export:
 
 ```bash
 npx @slidev/cli Papers/decks/<id>/slides.md
 python .agent/scripts/export_deck.py Papers/decks/<id>/slides.md
 ```
 
-`npx` evita tener que instalar Slidev por deck. La exportación a PDF necesita
-Playwright, que podés instalar desde el mismo script si te falla:
+`npx` saves you from installing Slidev for each deck. PDF export needs
+Playwright, which you can install from the same script if it fails:
 
 ```bash
 python .agent/scripts/export_deck.py Papers/decks/<id>/slides.md --install-deps
 ```
 
-## Ayudas de sintaxis (opcionales, se instalan una vez)
+## Syntax aids (optional, installed once)
 
-Cubren **cómo se escribe** una diapositiva. No reemplazan al verificador: el
-contrato de qué puede decir el deck sigue en `workflows/paper-slides.md`.
+They cover **how a slide is written**. They don't replace the checker: the
+contract on what the deck may say is still in `workflows/paper-slides.md`.
 
-**Skill de Slidev** — la referencia de sintaxis (layouts, animaciones, columnas,
-resaltado de código, exportación) queda disponible para el agente:
+**Slidev skill** — makes the syntax reference (layouts, animations, columns,
+code highlighting, export) available to the agent:
 
 ```bash
 npx skills add slidevjs/slidev -g --copy -y -a claude-code -a codex
 ```
 
-Es una instalación **por usuario**, no por proyecto: el `-g`. Sin él se
-instalan copias en cada repo y ensucian el árbol de trabajo. Una skill corre con
-los permisos del agente, así que leela antes de usarla.
+This is a **per-user** installation, not per project: that's the `-g`. Without it,
+copies are installed in every repo and clutter the working tree. A skill runs with
+the agent's permissions, so read it before using it.
 
-**Extensión de VS Code** — previsualización del deck al lado del editor:
+**VS Code extension** — preview of the deck next to the editor:
 
 ```bash
 code --install-extension antfu.slidev
 ```
 
-**Servidor MCP** — deja que el agente inspeccione el deck que se está
-renderizando:
+**MCP server** — lets the agent inspect the deck that is being rendered:
 
 ```bash
 claude mcp add --transport http --scope user slidev http://localhost:3030/__mcp
 ```
 
-Sólo conecta mientras el servidor de desarrollo está levantado
-(`npx @slidev/cli <deck>/slides.md`). Con el deck apagado, `claude mcp list`
-muestra `ConnectionRefused`: eso es lo esperado, no una instalación rota.
+It only connects while the development server is running
+(`npx @slidev/cli <deck>/slides.md`). With the deck off, `claude mcp list`
+shows `ConnectionRefused`: that is expected, not a broken installation.
 
-## Convención de directorios
+## Directory convention
 
 ```
 Papers/
-├── *.pdf                  # originales
-├── Papers_Markdown/       # conversiones (fuentes de verdad para las citas)
+├── *.pdf                  # originals
+├── Papers_Markdown/       # conversions (source of truth for quotes)
 └── decks/
     └── <id>/
         └── slides.md
 ```
 
-El `<id>` es corto y estable: `lee1994`, `zhang2017`, `barrachina2023-impact`.
+The `<id>` is short and stable: `lee1994`, `zhang2017`, `barrachina2023-impact`.
 
-## Leer el reporte del verificador
+## Reading the checker's report
+
+The report is in Spanish:
 
 ```
 citas verificadas literalmente : 25    <- respaldadas, exactas
@@ -107,13 +110,17 @@ errores                        : 0
 avisos                         : 2
 ```
 
-**Errores** bloquean. **Avisos** se revisan de a uno: una viñeta de
-interpretación propia sin cita genera aviso y está bien; una afirmación sobre
-el paper sin cita es un problema real.
+In order: quotes verified verbatim (backed, exact); transcribed equations, which
+need YOU to check them against the PDF; marked as not reported (the paper doesn't
+say it, which is valid); errors; and warnings.
 
-Cuando una cita falla, el reporte muestra el fragmento más parecido de la
-fuente al lado. Si el texto verdadero aparece ahí con una palabra distinta,
-alguien alteró la cita:
+**Errors** (`errores`) block. **Warnings** (`avisos`) are reviewed one by one: a bullet
+with your own interpretation and no quote triggers a warning, and that's fine; a claim
+about the paper with no quote is a real problem.
+
+When a quote fails, the report shows the most similar fragment of the source
+next to it. If the true text appears there with a different word, someone
+altered the quote:
 
 ```
 [3] cita NO encontrada literalmente en 'lee1994':
@@ -121,11 +128,12 @@ alguien alteró la cita:
      lo mas parecido en la fuente: "...ok sa r data is much better in classification..."
 ```
 
-Si dice `no hay nada parecido en la fuente`, la afirmación fue inventada.
+If it says `no hay nada parecido en la fuente` (nothing similar in the source), the
+claim was made up.
 
-## Probar que el verificador funciona
+## Testing that the checker works
 
-Una vez por proyecto: cambiá una palabra de una cita que pasa, corré el
-verificador y confirmá que falla. Después revertí el cambio.
+Once per project: change one word in a quote that passes, run the checker and
+confirm that it fails. Then undo the change.
 
-Un verificador que nunca viste fallar no te está protegiendo de nada.
+A checker you have never seen fail isn't protecting you from anything.
