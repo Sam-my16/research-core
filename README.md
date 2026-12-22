@@ -1,62 +1,63 @@
 # research-core
 
+[Español](README.es.md)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-stdlib%20only-informational)
 
-Un kit de reglas y chequeos automáticos para trabajar con asistentes de IA
-(Claude, Cursor, Copilot, etc.) en un proyecto de investigación: una tesis,
-un paper, sin información inventada.
+A kit of rules and automatic checks for working with AI assistants
+(Claude, Cursor, Copilot, etc.) on a research project, such as a thesis or
+a paper, without made-up information.
 
-## El problema que resuelve
+## The problem it solves
 
-Los asistentes de IA son muy buenos armando resúmenes y presentaciones de
-papers científicos. También inventan citas, cifras y resultados con total
-seguridad, y a simple vista una cita falsa se ve igual que una real.
+AI assistants are very good at putting together summaries and presentations of
+scientific papers. They also make up citations, figures and results with complete
+confidence, and at a glance a fake citation looks just like a real one.
 
-research-core agrega un paso de verificación automático: antes de confiar en
-algo que el asistente escribió, un script compara cada cita, palabra por
-palabra, contra el paper original.
+research-core adds an automatic verification step: before you trust something
+the assistant wrote, a script compares each quote, word for word, against the
+original paper.
 
-## Ejemplo
+## Example
 
-Se tomó una presentación real y se le metieron a propósito cuatro errores
-típicos de un asistente que alucina evidencia. El verificador detectó
-los cuatro:
+Four errors typical of an assistant that hallucinates evidence were
+deliberately inserted into a real presentation. The checker caught all four:
 
-| Error inyectado | Detectado |
+| Injected error | Caught |
 |---|---|
-| Una cifra inventada, sin nada parecido en la fuente | ✅ |
-| Una cita real con una palabra cambiada | ✅ (y muestra el texto correcto al lado) |
-| Una nota al pie sin su referencia | ✅ |
-| Una cita a una fuente no declarada | ✅ |
+| A made-up figure, with nothing similar in the source | ✅ |
+| A real quote with one word changed | ✅ (and it shows the correct text next to it) |
+| A footnote without its reference | ✅ |
+| A citation to an undeclared source | ✅ |
 
-El objetivo no es confiar en el asistente: es poder comprobarlo.
+The goal is not to trust the assistant: it is to be able to check it.
 
-## Cómo funciona
+## How it works
 
-- Se instala con un solo comando dentro de cualquier proyecto de
-  investigación, sin depender de internet ni de paquetes externos.
-- Define reglas simples (cuándo preguntar, cuándo no inventar, cuándo
-  verificar) que funcionan con cualquier asistente de IA.
-- Protege los resultados ya usados en la tesis: una vez que un número entra
-  al documento final, el archivo que lo generó queda "congelado" y no se
-  puede tocar por error.
-- Verifica automáticamente que las citas, cifras y afirmaciones de cada
-  presentación existan de verdad en el paper original.
+- It installs with a single command inside any research project, with no need
+  for the internet or external packages.
+- It sets simple rules (when to ask, when not to make things up, when to
+  verify) that work with any AI assistant.
+- It protects results already used in the thesis: once a number makes it into
+  the final document, the file that produced it is "frozen" and can't be
+  changed by mistake.
+- It automatically verifies that the quotes, figures and claims in each
+  presentation really exist in the original paper.
 
-## Instalar
+## Install
 
 ```bash
-python install.py /ruta/al/proyecto --tools claude
+python install.py /path/to/project --tools claude
 ```
 
-## Origen
+## Origin
 
-Las ideas de base vienen de
+The core ideas come from
 [ai-workspace-framework-core](https://github.com/matiaszaldarriaga/ai-workspace-framework-core),
-de Matías Zaldarriaga (IAS Princeton), adaptadas aquí para trabajo individual
-y con los verificadores automáticos agregados.
+by Matías Zaldarriaga (IAS Princeton), adapted here for individual work and
+with the automatic checkers added.
 
-## Licencia
+## License
 
 [MIT](LICENSE).
