@@ -37,7 +37,7 @@ def repo_root():
     try:
         out = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, text=True, encoding="utf-8", check=True,
         )
         return Path(out.stdout.strip())
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -64,20 +64,28 @@ def frozen_ancestor(path, root):
         current = current.parent
 
 
-def staged_files(root):
+def changed_files(root, *options):
+    """Rutas que informa `git diff`, tal como se llaman en el disco.
+
+    -z             sin esto git escribe "gr\\303\\241fico.txt" en vez de
+                   gráfico.txt, y esa ruta no existe: el cambio pasaba.
+    --no-renames   sin esto mover un archivo informa solo el destino, y se
+                   podia sacar algo de un directorio congelado.
+    """
     out = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMRD"],
-        capture_output=True, text=True,
+        ["git", "diff", *options, "--name-only", "-z", "--no-renames",
+         "--diff-filter=ACMRTD"],
+        capture_output=True, check=True,
     )
-    return [root / line for line in out.stdout.splitlines() if line.strip()]
+    return [root / name for name in out.stdout.decode("utf-8").split("\0") if name]
+
+
+def staged_files(root):
+    return changed_files(root, "--cached")
 
 
 def worktree_files(root):
-    out = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=ACMRD"],
-        capture_output=True, text=True,
-    )
-    return [root / line for line in out.stdout.splitlines() if line.strip()]
+    return changed_files(root)
 
 
 def list_frozen(root):

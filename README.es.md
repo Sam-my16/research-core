@@ -79,6 +79,10 @@ El objetivo no es confiar en el asistente: es poder comprobarlo.
 python install.py /ruta/al/proyecto --tools claude
 ```
 
+Para actualizar, agregá `--update`. Conserva los archivos que agregaste o
+modificaste en `.agent/`. Si uno cambió en los dos lados, frena sin tocar nada y
+te deja elegir: `--conflicts keep` (dejar los tuyos) o `--conflicts replace`.
+
 Convertir PDF necesita `pdftotext`, `pdfinfo` y `pdfimages` (Poppler o MiKTeX).
 Las páginas escaneadas necesitan además `pdftoppm` y
 [Tesseract](https://github.com/tesseract-ocr/tesseract). En Windows:

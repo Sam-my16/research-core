@@ -14,14 +14,22 @@ Se copia en vez de usar submodulo o symlink por tres motivos:
 `.agent/VERSION` deja registrado desde que commit se copio, para saber cuando
 hay que actualizar.
 
+`.agent/MANIFEST.json` guarda el hash de cada archivo copiado. Con eso --update
+distingue lo que cambio aca de lo que cambiaste vos, y no pisa lo tuyo sin
+avisar: si un archivo cambio en los dos lados, frena antes de tocar nada.
+
 Uso:
     python install.py <proyecto>
     python install.py <proyecto> --tools claude,cursor
     python install.py <proyecto> --update
+    python install.py <proyecto> --update --conflicts keep      # dejar los tuyos
+    python install.py <proyecto> --update --conflicts replace   # pisarlos
 """
 
 import argparse
+import hashlib
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -30,6 +38,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parent
 COPIED = ["rules", "workflows", "templates", "scripts", "hooks"]
+MANIFEST = "MANIFEST.json"
 BLOCK_START = "<!-- research-core:inicio"
 BLOCK_END = "<!-- research-core:fin -->"
 
@@ -56,21 +65,100 @@ def core_version():
         return "desconocido"
 
 
-def copy_content(agent_dir, update):
+def file_hash(path):
+    # Los saltos de linea se unifican: git puede cambiarlos en Windows y eso no
+    # es una modificacion.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def core_files():
+    """{ruta relativa: archivo} de todo lo que se copia a `.agent/`."""
+    found = {}
+    for name in COPIED:
+        for path in sorted((CORE / name).rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                found[path.relative_to(CORE).as_posix()] = path
+    return found
+
+
+def read_manifest(agent_dir):
+    """{ruta relativa: hash al instalar}. Vacio en instalaciones viejas."""
+    path = agent_dir / MANIFEST
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def plan_update(agent_dir, sources, installed):
+    """Decide que hacer con cada archivo, sin tocar nada.
+
+    Devuelve (copiar, borrar, propios, conflictos), listas de rutas relativas.
+    """
+    to_copy, to_delete, own, conflicts = [], [], [], []
+    for rel, source in sources.items():
+        target = agent_dir / rel
+        if not target.exists():
+            to_copy.append(rel)
+            continue
+        local, new, base = file_hash(target), file_hash(source), installed.get(rel)
+        if local == new:
+            continue
+        if local == base:
+            to_copy.append(rel)         # solo cambio en research-core
+        elif new == base:
+            own.append(rel)             # solo cambio en el proyecto
+        else:
+            conflicts.append(rel)       # en los dos, o no se sabe
+
+    for rel, base in installed.items():
+        target = agent_dir / rel
+        if rel in sources or not target.exists():
+            continue
+        # Ya no existe en research-core: se borra solo si nadie lo toco.
+        (to_delete if file_hash(target) == base else own).append(rel)
+    return to_copy, to_delete, own, conflicts
+
+
+def copy_content(agent_dir, update, conflicts_mode="stop"):
     if agent_dir.exists() and not update:
         print("ERROR: ya existe {}".format(agent_dir), file=sys.stderr)
         print("       usa --update para actualizarlo", file=sys.stderr)
         return False
 
-    for name in COPIED:
-        src = CORE / name
-        if not src.is_dir():
-            continue
-        dst = agent_dir / name
-        if dst.exists():
-            shutil.rmtree(dst)
-        shutil.copytree(src, dst)
-        log("{}/ copiado ({} archivos)".format(name, len(list(dst.rglob("*")))))
+    sources = core_files()
+    to_copy, to_delete, own, conflicts = plan_update(
+        agent_dir, sources, read_manifest(agent_dir))
+
+    if conflicts and conflicts_mode == "stop":
+        print("FRENADO: estos archivos de .agent/ son distintos a los de research-core",
+              file=sys.stderr)
+        print("y pueden tener cambios tuyos. No se modifico nada.", file=sys.stderr)
+        for rel in conflicts:
+            print("    " + rel, file=sys.stderr)
+        print("Comparalos con {} y despues:".format(CORE), file=sys.stderr)
+        print("    --conflicts keep      deja los tuyos y actualiza el resto", file=sys.stderr)
+        print("    --conflicts replace   los pisa con los de research-core", file=sys.stderr)
+        return False
+    if conflicts_mode == "replace":
+        to_copy += conflicts
+    else:
+        own += conflicts
+
+    for rel in to_copy:
+        target = agent_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(sources[rel], target)
+    for rel in to_delete:
+        (agent_dir / rel).unlink()
+    log("{} archivos copiados, {} borrados".format(len(to_copy), len(to_delete)))
+    for rel in own:
+        log("se conserva tu version: " + rel)
+
+    # Se anota el hash de research-core, no el local: asi un archivo propio
+    # sigue figurando como modificado en la proxima actualizacion.
+    manifest = {rel: file_hash(source) for rel, source in sources.items()}
+    (agent_dir / MANIFEST).write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     version = core_version()
     (agent_dir / "VERSION").write_text(
@@ -146,6 +234,8 @@ def main():
                     help="adaptadores separados por coma (claude,cursor,generic)")
     ap.add_argument("--update", action="store_true",
                     help="actualizar una instalacion existente")
+    ap.add_argument("--conflicts", choices=["stop", "keep", "replace"], default="stop",
+                    help="que hacer si un archivo cambio en los dos lados (por defecto, frenar)")
     args = ap.parse_args()
 
     project_root = args.project.resolve()
@@ -157,7 +247,7 @@ def main():
     print("Instalando research-core en {}".format(project_root))
     print()
 
-    if not copy_content(agent_dir, args.update):
+    if not copy_content(agent_dir, args.update, args.conflicts):
         return 1
     write_agents_md(project_root, agent_dir)
     install_hooks(project_root, agent_dir)

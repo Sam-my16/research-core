@@ -78,6 +78,10 @@ The goal is not to trust the assistant: it is to be able to check it.
 python install.py /path/to/project --tools claude
 ```
 
+To update, add `--update`. It keeps files you added or changed in `.agent/`. If a
+file changed on both sides, it stops without touching anything and lets you
+choose: `--conflicts keep` (keep yours) or `--conflicts replace`.
+
 Converting PDFs needs `pdftotext`, `pdfinfo` and `pdfimages` (Poppler or MiKTeX).
 Scanned pages also need `pdftoppm` and
 [Tesseract](https://github.com/tesseract-ocr/tesseract). On Windows:
